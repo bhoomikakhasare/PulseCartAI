@@ -23,17 +23,22 @@ const keywordSets = [
   { words: ['yoga', 'running', 'dumbbell', 'resistance', 'water bottle'], images: imageSets.Sports },
 ]
 const fallbackImages = imageSets.Electronics
-export const productImage = (product, index = 0) => {
-  if (product?.image_url) {
-    if (product.image_url.startsWith('/')) {
-      return `${import.meta.env.VITE_API_URL || '/api'}${product.image_url}`
-    }
-    return product.image_url
-  }
+export const fallbackProductImage = (product, index = 0) => {
   const text = `${product?.product_name || ''} ${product?.description || ''}`.toLowerCase()
   const keywordMatch = keywordSets.find((set) => set.words.some((word) => text.includes(word)))
   const ids = keywordMatch?.images || imageSets[product?.category] || fallbackImages
   return `https://images.unsplash.com/${ids[(product?.product_id + index) % ids.length]}?auto=format&fit=crop&w=900&q=85`
+}
+
+export const productImage = (product, index = 0) => {
+  const imageUrl = product?.image_url?.trim()
+  if (imageUrl && !/^http:\/\//i.test(imageUrl)) {
+    if (imageUrl.startsWith('/')) {
+      return `${import.meta.env.VITE_API_URL || '/api'}${imageUrl}`
+    }
+    return imageUrl
+  }
+  return fallbackProductImage(product, index)
 }
 
 export function SkeletonRow({ count = 4 }) {
@@ -58,7 +63,7 @@ export function ProductCard({
   const interact = (eventType) => onInteraction?.(product, eventType)
 
   return <motion.article className={`product-card ${compact ? 'compact' : ''}`} initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: index * .06, duration: .35 }} whileHover={{ y: -5 }}>
-    <Link to={`/product/${product.product_id}`} onClick={() => interact('click')} className="card-image-wrap"><img src={productImage(product, index)} alt={product.product_name} className="card-image" /><span className="category-pill">{product.category}</span></Link>
+    <Link to={`/product/${product.product_id}`} onClick={() => interact('click')} className="card-image-wrap"><img src={productImage(product, index)} alt={product.product_name} className="card-image" onError={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = fallbackProductImage(product, index) }} /><span className="category-pill">{product.category}</span></Link>
     <div className="card-content"><div className="card-topline"><span className="eyebrow">{product.score ? `${Math.round(Math.min(1, product.score <= 1 ? product.score : product.score / 5) * 100)}% match` : product.brand || 'Curated pick'}</span><button className={`icon-button ${saved ? 'liked' : ''}`} onClick={() => onToggleSaved?.(product)} aria-label={saved ? 'Remove saved item' : 'Save product'}><Heart size={17} fill={saved ? 'currentColor' : 'none'} /></button></div><Link to={`/product/${product.product_id}`} className="product-title" onClick={() => interact('click')}>{product.product_name}</Link><p className="product-description">{shortDescription}</p><div className="card-bottom"><strong>${product.price.toFixed(2)}</strong><span className="rating"><Star size={13} fill="currentColor" /> {product.rating || '4.8'} <small>({product.review_count || 0})</small></span></div><div className="card-actions-row"><button className="mini-bag-action" onClick={() => onAddToBag?.(product)}>{bagged ? 'Added' : 'Add to bag'}</button><button className="mini-save-action" onClick={() => onToggleSaved?.(product)}>{saved ? 'Saved' : 'Save'}</button></div><div className="why-wrap"><button className="why-button" onClick={() => setShowWhy(!showWhy)}><Info size={13} /> Why this?</button>{showWhy && <div className="why-popover">{reason}</div>}</div></div>
   </motion.article>
 }

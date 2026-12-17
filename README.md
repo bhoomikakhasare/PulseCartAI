@@ -11,7 +11,7 @@ personalized product recommendations via a **FastAPI** backend backed by **Mongo
 │                    FastAPI Backend                       │
 │                                                         │
 │  /products      -> MongoDB ('products' collection)      │
-│  /recommendations -> Precomputed SVD (collaborative)     │
+│  /recommendations -> SVD + live behavior ranking        │
 │  /similar       -> TF-IDF cosine similarity (content)   │
 │  /trending      -> Popularity score (cold-start)        │
 │  /interactions  -> Log events -> MongoDB ('interactions')│
@@ -46,6 +46,10 @@ If you separately provide the Flipkart sample at
 400 image-backed products and creates demo interactions for training.
 
 ### 3. Start the API server
+Make sure MongoDB is running first. The backend connects to
+`mongodb://localhost:27017` by default; configure `MONGO_URI` and `MONGO_DB` to
+use a different instance or database.
+
 ```bash
 uvicorn backend.main:app --reload
 ```
@@ -61,6 +65,12 @@ npm run dev
 ```
 The website runs at **http://127.0.0.1:5173**. During local development, Vite proxies
 `/api/*` requests to the FastAPI server at `http://127.0.0.1:8000`.
+
+### 5. Run the unit tests
+The tests use Python's built-in `unittest` runner; pytest is not required.
+```bash
+python -m unittest discover -s tests -v
+```
 
 The frontend connects these live endpoints:
 - `GET /recommendations/{user_id}` for personalized feeds
@@ -127,15 +137,15 @@ curl "http://127.0.0.1:8000/trending?n=10"
 
 ### Log Interactions
 ```bash
-# Log a view event
+# Log a product view
 curl -X POST http://127.0.0.1:8000/interactions \
   -H "Content-Type: application/json" \
-  -d '{"user_id": 1, "product_id": 5, "event_type": "click"}'
+  -d '{"user_id": 1, "product_id": 5, "event_type": "view"}'
 
-# Log a purchase
+# Log an add-to-cart event
 curl -X POST http://127.0.0.1:8000/interactions \
   -H "Content-Type: application/json" \
-  -d '{"user_id": 1, "product_id": 10, "event_type": "purchase"}'
+  -d '{"user_id": 1, "product_id": 10, "event_type": "add_to_cart"}'
 
 # Log a rating
 curl -X POST http://127.0.0.1:8000/interactions \
@@ -151,8 +161,8 @@ curl -X POST http://127.0.0.1:8000/interactions \
 AI ecommerce/
 ├── backend/
 │   ├── main.py              # FastAPI app, CORS, startup lifecycle
-│   ├── database.py          # SQLAlchemy engine (SQLite)
-│   ├── models.py            # ORM models (Product, Interaction)
+│   ├── database.py          # PyMongo connection, indexes, lifecycle
+│   ├── models.py            # MongoDB document helpers
 │   ├── schemas.py           # Pydantic request/response schemas
 │   └── routers/
 │       ├── products.py      # /products endpoints
@@ -164,7 +174,7 @@ AI ecommerce/
 │   ├── collaborative.py     # SVD collaborative filtering
 │   ├── content_based.py     # TF-IDF content-based filtering
 │   └── evaluate.py          # Precision@K & sanity checks
-├── data/                    # Generated CSVs, model pickles, SQLite DB
+├── data/                    # Generated CSVs and model pickles
 ├── requirements.txt
 ├── run_pipeline.py          # One-click ML pipeline
 └── README.md
@@ -187,13 +197,20 @@ AI ecommerce/
 ### Trending (Cold-Start Fallback)
 - Aggregates interaction count and average rating per product
 - Computes a weighted score: `0.6 × normalized_count + 0.4 × normalized_avg_rating`
-- Serves as a fallback when a user has no history (cold-start problem)
+- Starts the feed for users with no interaction history
+
+### Live Behavioral Personalization
+- Signup opens the product feed immediately; taste-profile preferences remain optional.
+- Recent interaction events update the feed without retraining SVD; the UI records views, clicks, saves, unsaves, and cart additions.
+- Similar products and category/brand affinities are weighted by action strength and recency; products already interacted with are omitted.
+- Users with no history see trending products until their first shopping signals are recorded.
+- Personalized, similar-product, and trending lists show at most two entries with the same product name.
 
 ---
 
 ## 🔮 Future Improvements
 
-- [ ] **PostgreSQL** — Migrate from SQLite to PostgreSQL for production
+- [ ] **PostgreSQL** — Migrate from MongoDB to PostgreSQL for production
 - [ ] **Real-time inference** — Run SVD predictions on-the-fly instead of precomputing
 - [ ] **Online learning** — Periodically retrain models as new interactions arrive
 - [ ] **Hybrid recommendations** — Blend collaborative + content-based scores
@@ -203,7 +220,7 @@ AI ecommerce/
 - [ ] **Rate limiting** — Protect the API from abuse
 - [ ] **CORS restrictions** — Lock down to specific frontend origins
 - [ ] **Frontend** — React/Next.js UI with product cards, filters, and recommendation carousels
-- [ ] **Implicit feedback** — Weight clicks/views/purchases differently (not just ratings)
+- [ ] **Search feedback** — Use search queries as an additional personalization signal
 - [ ] **Deep learning** — Neural collaborative filtering, two-tower models
 
 ---

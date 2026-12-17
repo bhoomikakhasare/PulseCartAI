@@ -12,9 +12,116 @@ const imageSets = {
   Sports: ['photo-1517836357463-d25dfeac3438', 'photo-1461896836934-ffe607ba8211', 'photo-1579952363873-27f3bade9f55', 'photo-1518611012118-696072aa579a'],
   Automotive: ['photo-1492144534655-ae79c964c9d7', 'photo-1503376780353-7e6692767b70', 'photo-1489824904134-891ab64532f1', 'photo-1549317661-bd32c8ce0db2'],
   Grocery: ['photo-1542838132-92c53300491e', 'photo-1474979266404-7eaacbcd87c5', 'photo-1550583724-b2692b85b150', 'photo-1498837167922-ddd27525d352'],
-  Toys: ['photo-1594784055418-1b6c8c1b3b1f', 'photo-1560961911-ba7ef651a56c', 'photo-1596461404969-9ae70f2830c1', 'photo-1587654780291-39c9404d746b'],
+  Toys: ['photo-1596461404969-9ae70f2830c1', 'photo-1766090503766-623b62f0da26'],
   'Home & Kitchen': ['photo-1555041469-a586c61ea9bc', 'photo-1494438639946-1ebd1d20bf85', 'photo-1586023492125-27b2c045efd7', 'photo-1505693416388-ac5ce068fe85'],
+  Footwear: ['photo-1542291026-7eec264c27ff'],
+  'Sports & Fitness': ['photo-1517836357463-d25dfeac3438', 'photo-1461896836934-ffe607ba8211', 'photo-1579952363873-27f3bade9f55', 'photo-1518611012118-696072aa579a'],
+  'Pens & Stationery': ['photo-1517842645767-c639042777db'],
+  Accessories: ['photo-1584917865442-de89df76afd3', 'photo-1511499767150-a48a237f0083', 'photo-1524805444758-089113d48a6d'],
+  Pets: ['photo-1548199973-03cce0bbc87b', 'photo-1583337130417-3346a1be7dee'],
 }
+const localProductImage = (filename) => `/product-images/${filename}`
+const bookImages = ['book-1.jpg', 'book-2.jpg', 'book-3.jpg']
+const shoeImages = ['shoe-1.jpg', 'shoe-2.jpg', 'shoe-3.jpg']
+const categoryImageSets = {
+  'Automation & Robotics': 'Electronics',
+  'Baby Care': 'Fashion',
+  'Bags, Wallets & Belts': 'Accessories',
+  'Beauty and Personal Care': 'Beauty',
+  'Cameras & Accessories': 'Electronics',
+  Clothing: 'Fashion',
+  Computers: 'Electronics',
+  Eyewear: 'Accessories',
+  'Food & Nutrition': 'Health',
+  Furniture: 'Home & Kitchen',
+  Gaming: 'Electronics',
+  'Health & Personal Care Appliances': 'Health',
+  'Home Decor & Festive Needs': 'Home & Kitchen',
+  'Home Entertainment': 'Electronics',
+  'Home Furnishing': 'Home & Kitchen',
+  'Home Improvement': 'Home & Kitchen',
+  'Household Supplies': 'Home & Kitchen',
+  Jewellery: 'Accessories',
+  'Kitchen & Dining': 'Home & Kitchen',
+  'Mobiles & Accessories': 'Electronics',
+  Other: 'Home & Kitchen',
+  'Pet Supplies': 'Pets',
+  Sports: 'Sports & Fitness',
+  Sunglasses: 'Accessories',
+  'Tools & Hardware': 'Home & Kitchen',
+  Watches: 'Accessories',
+  'Wearable Smart Devices': 'Accessories',
+  eBooks: 'Books',
+  'Toys & School Supplies': 'Toys',
+}
+const productImageRules = [
+  { pattern: /\b(?:kurta|kurtis)\b/i, image: localProductImage('kurta.jpg') },
+  { pattern: /\bmaternity\b/i, image: localProductImage('maternity-dress.jpg') },
+  { pattern: /\b(?:jewell?ery|vanity case|makeup box)\b/i, image: localProductImage('jewellery-case.jpg') },
+  { pattern: /\bhair clip\b/i, image: localProductImage('hair-clip.jpg') },
+  { pattern: /\bhair band\b/i, image: localProductImage('hair-band.jpg') },
+  { pattern: /\bhair dryer\b/i, image: localProductImage('hair-dryer.jpg') },
+  { pattern: /\b(?:conditioners?|revitalift|hair essence)\b/i, image: localProductImage('serum.jpg') },
+  { pattern: /\b(?:massagers?|spine roll)\b/i, image: localProductImage('massager.jpg') },
+  { pattern: /\b(?:trimmers?|shavers?|hair removers?|body groomers?)\b/i, image: localProductImage('trimmer.jpg') },
+  { pattern: /\bwired headset\b/i, image: localProductImage('wired-headset.jpg') },
+  { pattern: /\b(?:thigh|elbow|chest) pads?\b/i, image: localProductImage('cricket-pads.jpg') },
+  { pattern: /\bbatting gloves?\b/i, image: localProductImage('batting-gloves.jpg') },
+  { pattern: /\bgolf balls?\b/i, image: localProductImage('golf-ball.jpg') },
+  { pattern: /\bskates?\b/i, image: localProductImage('skates.jpg') },
+  { pattern: /\bdart(?:board| game)\b/i, image: localProductImage('dartboard.jpg') },
+  { pattern: /\bboard games?\b/i, image: localProductImage('board-game.jpg') },
+  { pattern: /\b(?:pencil boxes?|paper quilling|sketch pens?)\b/i, image: localProductImage('art-supplies.jpg') },
+  { pattern: /\bspray paint\b/i, image: localProductImage('spray-paint.jpg') },
+  { pattern: /\b(?:teddy bears?|walking cow|musical toys?)\b/i, image: localProductImage('teddy-bear.jpg') },
+  { pattern: /\b(?:grocery bags?|shopping bags?)\b/i, image: localProductImage('shopping-bag.jpg') },
+  { pattern: /\bbackpacks?\b/i, image: localProductImage('backpack.jpg') },
+  { pattern: /\b(?:sun shade|sunshade)\b/i, image: localProductImage('car-interior.jpg') },
+  { pattern: /\b(?:tire cleaner|tyre cleaner)\b/i, image: localProductImage('car-tires.jpg') },
+  { pattern: /\bgrill cover\b/i, image: localProductImage('car-front.jpg') },
+  { pattern: /\bcar covers?\b/i, image: localProductImage('car-cover.jpg') },
+  { pattern: /\bcar mats?\b/i, image: localProductImage('car-interior.jpg') },
+  { pattern: /\b(?:brake light|tail light)\b/i, image: localProductImage('car-front.jpg') },
+  { pattern: /\bmicrowave ovens?\b/i, image: localProductImage('microwave.jpg') },
+  { pattern: /\btable covers?\b/i, image: localProductImage('table-cover.jpg') },
+  { pattern: /\bvacuum cleaners?\b/i, image: localProductImage('vacuum.jpg') },
+  { pattern: /\bsewing machines?\b/i, image: localProductImage('sewing-machine.jpg') },
+  { pattern: /\bdry irons?\b/i, image: localProductImage('iron.jpg') },
+  { pattern: /\bmixer grinders?\b/i, image: localProductImage('mixer.jpg') },
+  { pattern: /\brefrigerators?\b/i, image: localProductImage('refrigerator.jpg') },
+  { pattern: /\b(?:dogs?|cats?|pets?)\b/i, image: 'photo-1548199973-03cce0bbc87b' },
+  { pattern: /\b(?:pencils?|notebooks?|diaries|stationery|coin banks?|paper weights?)\b/i, image: 'photo-1517842645767-c639042777db' },
+  {
+    pattern: /\b(?:bags?|clutch(?:es)?|wallets?|belts?|potli)\b/i,
+    images: [
+      'photo-1584917865442-de89df76afd3',
+      'photo-1664187284276-2f3254cdc7dc',
+      'photo-1728516610214-7baac5761e14',
+    ],
+  },
+  { pattern: /\b(?:sunglasses|eyewear|glasses|spectacles)\b/i, image: 'photo-1511499767150-a48a237f0083' },
+  { pattern: /\b(?:watches|watch strap|smart band)\b/i, image: 'photo-1524805444758-089113d48a6d' },
+  { pattern: /\b(?:dolls?|teddy bears?|stuffed toys?|plush toys?)\b/i, image: 'photo-1766090503766-623b62f0da26' },
+  { pattern: /\b(?:toys?|board games?|puzzles?|dart games?)\b/i, image: 'photo-1596461404969-9ae70f2830c1' },
+  { pattern: /\b(?:shoes?|sneakers?|trainers?)\b/i, images: shoeImages.map(localProductImage) },
+  { pattern: /\bboots?\b/i, image: localProductImage('shoe-2.jpg') },
+  { pattern: /\blaptops?\b/i, image: 'photo-1496181133206-80ce9b88a853' },
+  { pattern: /\bheadphones?\b/i, image: 'photo-1505740420928-5e560c06d30e' },
+  { pattern: /\b(?:earbuds?|airpods?)\b/i, image: 'photo-1590658268037-6bf12165a8df' },
+  { pattern: /\bspeakers?\b/i, image: 'photo-1546435770-a3e426bf472b' },
+  { pattern: /\btablets?\b/i, image: 'photo-1544244015-0df4b3ffc6b0' },
+  { pattern: /\bcameras?\b/i, image: 'photo-1516035069371-29a1b244cc32' },
+  { pattern: /\bmonitors?\b/i, image: 'photo-1527443224154-c4a3942d3acf' },
+  { pattern: /\bkeyboards?\b/i, image: 'photo-1587829741301-dc798b83add3' },
+  { pattern: /\b(?:mouse|mice)\b/i, image: 'photo-1527814050087-3793815479db' },
+  { pattern: /\b(?:smartwatch|smart watch)\b/i, image: 'photo-1523275335684-37898b6baf30' },
+  { pattern: /\bshirts?\b|\bt-?shirts?\b/i, image: 'photo-1521572163474-6864f9cf17ab' },
+  { pattern: /\bjeans?\b/i, image: 'photo-1542272604-787c3835535d' },
+  { pattern: /\bjackets?\b/i, image: 'photo-1551028719-00167b16eac5' },
+  { pattern: /\bdresses?\b/i, image: 'photo-1595777457583-95e059d581b8' },
+  { pattern: /\b(?:sofas?|couches?)\b/i, image: 'photo-1555041469-a586c61ea9bc' },
+  { pattern: /\b(?:backpacks?|rucksacks?)\b/i, image: 'photo-1553062407-98eeb64c6a62' },
+]
 const keywordSets = [
   { words: ['vitamin', 'probiotic', 'fish oil', 'supplement', 'multivitamin'], images: imageSets.Health },
   { words: ['laptop', 'headphone', 'speaker', 'tablet', 'camera', 'monitor', 'keyboard', 'mouse', 'charger', 'earbuds', 'drone', 'tv', 'router', 'webcam', 'microphone'], images: imageSets.Electronics },
@@ -22,20 +129,49 @@ const keywordSets = [
   { words: ['car', 'dash cam', 'seat cover', 'phone mount'], images: imageSets.Automotive },
   { words: ['yoga', 'running', 'dumbbell', 'resistance', 'water bottle'], images: imageSets.Sports },
 ]
-const fallbackImages = imageSets.Electronics
+const unsplashImage = (image) => `https://images.unsplash.com/${image}?auto=format&fit=crop&w=900&q=85`
+const productTypeImage = (product, index = 0) => {
+  const name = product?.product_name || ''
+  if (['Books', 'eBooks'].includes(product?.category)) {
+    const productId = Number(product?.product_id)
+    const variantIndex = Number.isFinite(productId) ? productId : index
+    return localProductImage(bookImages[variantIndex % bookImages.length])
+  }
+  if (product?.category === 'Footwear' && !/\bboots?\b/i.test(name)) {
+    const productId = Number(product?.product_id)
+    const variantIndex = Number.isFinite(productId) ? productId : index
+    return localProductImage(shoeImages[variantIndex % shoeImages.length])
+  }
+  const rule = productImageRules.find(({ pattern }) => pattern.test(name))
+  if (!rule) return
+  if (rule.images) {
+    const productId = Number(product?.product_id)
+    const variantIndex = Number.isFinite(productId) ? productId : index
+    return rule.images[variantIndex % rule.images.length]
+  }
+  return rule.image
+}
+
 export const fallbackProductImage = (product, index = 0) => {
+  const exactImage = productTypeImage(product, index)
+  if (exactImage) return exactImage.startsWith('/') ? exactImage : unsplashImage(exactImage)
   const text = `${product?.product_name || ''} ${product?.description || ''}`.toLowerCase()
   const keywordMatch = keywordSets.find((set) => set.words.some((word) => text.includes(word)))
-  const ids = keywordMatch?.images || imageSets[product?.category] || fallbackImages
-  return `https://images.unsplash.com/${ids[(product?.product_id + index) % ids.length]}?auto=format&fit=crop&w=900&q=85`
+  const categorySet = imageSets[categoryImageSets[product?.category] || product?.category]
+  const ids = keywordMatch?.images || categorySet || imageSets['Home & Kitchen']
+  return unsplashImage(ids[(Number(product?.product_id || 0) + index) % ids.length])
 }
 
 export const productImage = (product, index = 0) => {
   const imageUrl = product?.image_url?.trim()
-  if (imageUrl && !/^http:\/\//i.test(imageUrl)) {
+  if (imageUrl) {
     if (imageUrl.startsWith('/')) {
       return `${import.meta.env.VITE_API_URL || '/api'}${imageUrl}`
     }
+    if (/^https?:\/\/img\d+a\.flixcart\.com\//i.test(imageUrl)) {
+      return fallbackProductImage(product, index)
+    }
+    if (/^http:\/\//i.test(imageUrl)) return imageUrl.replace(/^http:/i, 'https:')
     return imageUrl
   }
   return fallbackProductImage(product, index)

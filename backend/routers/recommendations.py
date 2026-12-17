@@ -11,6 +11,31 @@ from backend.schemas import RecommendationResponse, RecommendedProduct
 router = APIRouter(tags=["Recommendations"])
 
 
+def _cap_product_name_repeats(candidates: list, products_lookup: dict, limit: int) -> list:
+    """Keep at most two variants of a named product while filling the requested list."""
+    results = []
+    seen_ids = set()
+    name_counts = {}
+    for product_id, score in candidates:
+        if product_id in seen_ids:
+            continue
+        product = products_lookup.get(product_id)
+        if not product:
+            continue
+        name = " ".join(str(product.get("product_name", "")).casefold().split())
+        if name.endswith(" studio edition"):
+            name = name[:-len(" studio edition")].rstrip()
+        name_key = name or f"product:{product_id}"
+        if name_counts.get(name_key, 0) >= 2:
+            continue
+        seen_ids.add(product_id)
+        name_counts[name_key] = name_counts.get(name_key, 0) + 1
+        results.append((product_id, score))
+        if len(results) >= limit:
+            break
+    return results
+
+
 def _enrich_products(product_ids_scores: list, products_lookup: dict) -> list[RecommendedProduct]:
     """Convert (product_id, score) tuples to full RecommendedProduct objects."""
     results = []
@@ -72,6 +97,56 @@ def _hybrid_recommendations(user_id: int, recs: list, dataset_signals: dict) -> 
     return sorted(blended, key=lambda item: item[1], reverse=True)
 
 
+def _behavioral_scores(interactions: list, products_lookup: dict, similar_products: dict) -> tuple[dict, set]:
+    """Score unseen products from a user's recent shopping activity."""
+    event_weights = {
+        "view": 0.5,
+        "click": 1.0,
+        "save": 2.0,
+        "unsave": -2.0,
+        "add_to_cart": 3.0,
+        "purchase": 4.0,
+    }
+    scores = {}
+    category_scores = {}
+    brand_scores = {}
+    seen_products = set()
+
+    for index, interaction in enumerate(interactions):
+        product_id = int(interaction["product_id"])
+        seen_products.add(product_id)
+        if interaction.get("event_type") == "rating":
+            weight = float(interaction.get("rating", 3)) - 3
+        else:
+            weight = event_weights.get(interaction.get("event_type"), 0)
+        weight *= 0.9 ** index
+        if not weight:
+            continue
+
+        product = products_lookup.get(product_id)
+        if product:
+            category = product.get("category")
+            brand = product.get("brand")
+            if category:
+                category_scores[category] = category_scores.get(category, 0) + weight * 0.2
+            if brand:
+                brand_scores[brand] = brand_scores.get(brand, 0) + weight * 0.1
+
+        for related_id, similarity in similar_products.get(product_id, []):
+            related_id = int(related_id)
+            if related_id not in seen_products:
+                scores[related_id] = scores.get(related_id, 0) + weight * max(float(similarity), 0) * 1.5
+
+    for product_id, product in products_lookup.items():
+        product_id = int(product_id)
+        if product_id in seen_products:
+            continue
+        scores[product_id] = scores.get(product_id, 0) + category_scores.get(product.get("category"), 0)
+        scores[product_id] += brand_scores.get(product.get("brand"), 0)
+
+    return scores, seen_products
+
+
 @router.get("/recommendations/{user_id}", response_model=RecommendationResponse)
 def get_recommendations(
     user_id: int,
@@ -86,15 +161,25 @@ def get_recommendations(
     """
     Get personalized product recommendations for a user.
     
-    Uses collaborative filtering (SVD) for known users.
-    Falls back to trending products for unknown/cold-start users.
+    Blends SVD recommendations with recent behavior for users with history.
+    Starts new or inactive users with trending products.
     """
     collab_recs = request.app.state.collab_recommendations
     trending = request.app.state.trending_products
     products_lookup = request.app.state.products_lookup
     dataset_signals = getattr(request.app.state, "dataset_signals", {})
+    similar_products = getattr(request.app.state, "similar_products", {})
     user = get_db()["users"].find_one({"user_id": user_id}, {"preferences": 1})
     preferences = (user or {}).get("preferences", {})
+    interactions = list(
+        get_db()["interactions"]
+        .find(
+            {"user_id": user_id},
+            {"_id": 0, "product_id": 1, "event_type": 1, "rating": 1},
+        )
+        .sort("timestamp", -1)
+        .limit(50)
+    )
 
     def ranked_candidates(candidates):
         ranked = []
@@ -111,7 +196,7 @@ def get_recommendations(
                 continue
             if min_price is not None and product["price"] < min_price:
                 continue
-            adjusted = float(score)
+            adjusted = max(0.0, float(score))
             if product["category"] in preferences.get("categories", []):
                 adjusted += 1.4
             if product["brand"] in preferences.get("brands", []):
@@ -122,24 +207,45 @@ def get_recommendations(
                 sort_key = {"price": "price", "rating": "rating", "reviews": "review_count"}[sort]
                 adjusted = product[sort_key]
             ranked.append((product_id, adjusted))
-        return sorted(ranked, key=lambda item: item[1], reverse=sort != "price")[:n]
+        ranked.sort(key=lambda item: item[1], reverse=sort != "price")
+        return _cap_product_name_repeats(ranked, products_lookup, n)
 
-    # Try collaborative filtering first
-    if user_id in collab_recs:
-        recs = ranked_candidates(_hybrid_recommendations(user_id, collab_recs[user_id], dataset_signals))
-        enriched = _enrich_products(recs, products_lookup)
-        return RecommendationResponse(
-            user_id=user_id,
-            source="hybrid_personalized" if user_id in dataset_signals else "collaborative",
-            recommendations=enriched,
+    if interactions:
+        behavior_scores, seen_products = _behavioral_scores(
+            interactions, products_lookup, similar_products
         )
+        base_recommendations = (
+            _hybrid_recommendations(user_id, collab_recs[user_id], dataset_signals)
+            if user_id in collab_recs
+            else trending
+        )
+        combined_scores = {
+            product_id: float(score) * 0.2
+            for product_id, score in base_recommendations
+            if product_id not in seen_products
+        }
+        for product_id, score in behavior_scores.items():
+            if product_id not in seen_products:
+                combined_scores[product_id] = combined_scores.get(product_id, 0) + score
+        recs = ranked_candidates(list(combined_scores.items()))
+        source = (
+            "hybrid_personalized"
+            if user_id in collab_recs or user_id in dataset_signals
+            else "behavioral_personalized"
+        )
+    elif user_id in collab_recs:
+        recs = ranked_candidates(
+            _hybrid_recommendations(user_id, collab_recs[user_id], dataset_signals)
+        )
+        source = "hybrid_personalized" if user_id in dataset_signals else "collaborative"
+    else:
+        recs = ranked_candidates(trending)
+        source = "trending"
 
-    # Fallback to trending for unknown users (cold-start)
-    recs = ranked_candidates(trending)
     enriched = _enrich_products(recs, products_lookup)
     return RecommendationResponse(
         user_id=user_id,
-        source="trending",
+        source=source,
         recommendations=enriched,
     )
 
@@ -159,7 +265,7 @@ def get_similar_products(
     if product_id not in similar_products:
         raise HTTPException(status_code=404, detail=f"Product {product_id} not found")
 
-    recs = similar_products[product_id][:n]
+    recs = _cap_product_name_repeats(similar_products[product_id], products_lookup, n)
     enriched = _enrich_products(recs, products_lookup)
 
     return RecommendationResponse(
@@ -181,7 +287,7 @@ def get_trending(
     trending = request.app.state.trending_products
     products_lookup = request.app.state.products_lookup
 
-    recs = trending[:n]
+    recs = _cap_product_name_repeats(trending, products_lookup, n)
     enriched = _enrich_products(recs, products_lookup)
 
     return RecommendationResponse(

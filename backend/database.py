@@ -6,7 +6,7 @@ Configurable via MONGO_URI and MONGO_DB environment variables.
 """
 
 import os
-from pymongo import MongoClient, ASCENDING, TEXT
+from pymongo import MongoClient, ASCENDING, DESCENDING, TEXT
 from pymongo.database import Database
 
 MONGO_URI = os.getenv("MONGO_URI", "mongodb://localhost:27017")
@@ -42,6 +42,7 @@ def init_db():
         interactions_col.create_index([("user_id", ASCENDING)])
         interactions_col.create_index([("product_id", ASCENDING)])
         interactions_col.create_index([("timestamp", ASCENDING)])
+        interactions_col.create_index([("user_id", ASCENDING), ("timestamp", DESCENDING)])
 
         print("[DB] MongoDB indexes ensured successfully")
     except Exception as e:

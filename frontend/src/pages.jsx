@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, ArrowRight, Flame, Heart, Search, ShoppingBag, SlidersHorizontal, Sparkles } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Flame, Heart, Search, ShoppingBag, SlidersHorizontal, Sparkles, Trash2 } from 'lucide-react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api, getFilteredRecommendations, getProduct, getRecommendations, getSimilar, getTrending, logInteraction, login, signup, updatePreferences } from './api'
 import { useUser } from './main'
@@ -12,11 +12,15 @@ function useInteractionLoop() {
   const [interactions, setInteractions] = useState(0)
   const [toast, setToast] = useState('')
   const interact = async (product, eventType) => {
-    try { await logInteraction({ user_id: user.id, product_id: product.product_id, event_type: eventType }) } catch { setToast('API is offline, but your local session is still active.') }
+    try {
+      await logInteraction({ user_id: user.id, product_id: product.product_id, event_type: eventType })
+      queryClient.invalidateQueries({ queryKey: ['recommendations', user.id] })
+    } catch {
+      setToast('API is offline, but your local session is still active.')
+    }
     setInteractions((count) => count + 1)
     if (eventType !== 'view') {
-      setToast(count + 1 >= 2 ? 'Your recommendations just updated ✨' : eventType === 'purchase' ? 'Saved to your pulse list' : 'Your taste profile is learning')
-      queryClient.invalidateQueries({ queryKey: ['recommendations', user.id] })
+      setToast(interactions + 1 >= 2 ? 'Your recommendations just updated ✨' : eventType === 'save' ? 'Saved to your pulse list' : eventType === 'add_to_cart' ? 'Added to your bag' : 'Your taste profile is learning')
     }
     window.setTimeout(() => setToast(''), 2800)
   }
@@ -26,8 +30,12 @@ function useInteractionLoop() {
 export function SavedPage() {
   const { bagItems, savedItems, addToBag, toggleSaved, removeSavedItem } = useUser()
   const { interact } = useInteractionLoop()
-  const handleAddToBag = (product) => { addToBag(product); interact(product, 'purchase') }
-  const handleToggleSaved = (product) => { toggleSaved(product); interact(product, 'click') }
+  const handleAddToBag = (product) => { addToBag(product); interact(product, 'add_to_cart') }
+  const handleToggleSaved = (product) => {
+    const wasSaved = savedItems.some((item) => Number(item.product_id) === Number(product.product_id))
+    toggleSaved(product)
+    interact(product, wasSaved ? 'unsave' : 'save')
+  }
 
   return <div className="page-shell saved-page">
     <div className="section-heading saved-header">
@@ -62,6 +70,64 @@ export function SavedPage() {
   </div>
 }
 
+export function BagPage() {
+  const { bagItems, removeBagItem } = useUser()
+  const subtotal = bagItems.reduce((total, item) => total + Number(item.price || 0), 0)
+
+  return <div className="page-shell bag-page">
+    <div className="section-heading bag-heading">
+      <div>
+        <p className="section-kicker"><ShoppingBag size={14} /> Your shopping bag</p>
+        <h1>Bag <span>({bagItems.length})</span></h1>
+      </div>
+      <Link to="/" className="back-link">Continue browsing <ArrowRight size={15} /></Link>
+    </div>
+    {bagItems.length ? <div className="bag-layout">
+      <section className="bag-items" aria-label="Items in your shopping bag">
+        {bagItems.map((product, index) => (
+          <article className="bag-item" key={product.product_id}>
+            <Link to={`/product/${product.product_id}`} className="bag-item-image">
+              <img
+                src={productImage(product, index)}
+                alt={product.product_name}
+                onError={(event) => {
+                  event.currentTarget.onerror = null
+                  event.currentTarget.src = fallbackProductImage(product, index)
+                }}
+              />
+            </Link>
+            <div className="bag-item-info">
+              <p className="section-kicker">{product.category}</p>
+              <Link to={`/product/${product.product_id}`} className="bag-item-title">{product.product_name}</Link>
+              <span>Qty 1</span>
+            </div>
+            <div className="bag-item-actions">
+              <strong>${Number(product.price || 0).toFixed(2)}</strong>
+              <button onClick={() => removeBagItem(product.product_id)} aria-label={`Remove ${product.product_name} from bag`}>
+                <Trash2 size={15} /> Remove
+              </button>
+            </div>
+          </article>
+        ))}
+      </section>
+      <aside className="bag-summary">
+        <p className="section-kicker">Order summary</p>
+        <h2>Almost yours.</h2>
+        <div className="bag-summary-row"><span>Items ({bagItems.length})</span><strong>${subtotal.toFixed(2)}</strong></div>
+        <div className="bag-summary-row"><span>Shipping</span><strong>Free</strong></div>
+        <div className="bag-summary-total"><span>Subtotal</span><strong>${subtotal.toFixed(2)}</strong></div>
+        <p className="bag-note">Checkout isn’t enabled in this demo yet. Your bag is saved on this device.</p>
+        <Link to="/search" className="secondary-action">Keep exploring</Link>
+      </aside>
+    </div> : <div className="empty-state bag-empty">
+      <ShoppingBag size={28} />
+      <h2>Your bag is taking a breather.</h2>
+      <p>Add something you love and it’ll show up here.</p>
+      <Link to="/" className="primary-action">Start shopping</Link>
+    </div>}
+  </div>
+}
+
 export function HomePage() {
   const { user, bagItems, savedItems, addToBag, toggleSaved } = useUser()
   const navigate = useNavigate()
@@ -74,8 +140,12 @@ export function HomePage() {
   const [query, setQuery] = useState('')
   useEffect(() => { const timeout = window.setTimeout(() => { if (query.trim()) navigate(`/search?q=${encodeURIComponent(query.trim())}`) }, 450); return () => window.clearTimeout(timeout) }, [query, navigate])
   const isColdStart = recommendations.data?.source === 'trending'
-  const handleAddToBag = (product) => { addToBag(product); interact(product, 'purchase') }
-  const handleToggleSaved = (product) => { toggleSaved(product); interact(product, 'click') }
+  const handleAddToBag = (product) => { addToBag(product); interact(product, 'add_to_cart') }
+  const handleToggleSaved = (product) => {
+    const wasSaved = savedItems.some((item) => Number(item.product_id) === Number(product.product_id))
+    toggleSaved(product)
+    interact(product, wasSaved ? 'unsave' : 'save')
+  }
   return <div className="page-shell">
     <section className="hero"><div className="hero-copy"><p className="kicker"><Sparkles size={15} /> The store that gets to know you</p><h1>Find your next <em>favorite</em> thing.</h1><p className="hero-subcopy">A shopping feed with a memory. Explore a few pieces and watch your world get more interesting.</p><div className="search-box"><Search size={20} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search products, categories, little obsessions..." /><kbd>⌘ K</kbd></div><div className="mood-row"><span>Shop by mood</span>{[['Electronics', '✦'], ['Health', '♡'], ['Sports', '↗'], ['Books', '☼']].map(([category, symbol]) => <button key={category} onClick={() => navigate(`/search?category=${encodeURIComponent(category)}`)}>{symbol} {category}</button>)}</div></div><div className="hero-aside"><div className="orbit orbit-one" /><div className="orbit orbit-two" /><div className="hero-stat"><span className="stat-number">{interactions || '24'}<small>+</small></span><span>signals shaping<br />your feed</span></div><div className="hero-note">Made for curious people <span>↗</span></div></div></section>
     <div className="personal-headline"><div><p className="section-kicker"><span className="live-dot" /> Personal signal</p><h2>Just for <span>{user.name.split(' ')[0]}</span></h2></div><p className="personal-caption">{isColdStart ? 'Start with a few popular picks and we’ll tune your feed from there.' : 'A fresh mix based on the things you’ve been exploring lately.'}</p></div>
@@ -95,8 +165,8 @@ export function ProductPage() {
   if (product.isError) return <div className="page-shell"><div className="empty-state"><p>We couldn’t find that product.</p><Link to="/">Return home</Link></div></div>
   const isSaved = savedItems.some((item) => Number(item.product_id) === Number(product.data.product_id))
   const isBagged = bagItems.some((item) => Number(item.product_id) === Number(product.data.product_id))
-  const handleAddToBag = () => { addToBag(product.data); interact(product.data, 'purchase') }
-  const handleToggleSaved = () => { toggleSaved(product.data); interact(product.data, 'click') }
+  const handleAddToBag = () => { addToBag(product.data); interact(product.data, 'add_to_cart') }
+  const handleToggleSaved = () => { toggleSaved(product.data); interact(product.data, isSaved ? 'unsave' : 'save') }
   return <div className="page-shell detail-page"><button className="back-link" onClick={() => navigate(-1)}><ArrowLeft size={16} /> Back to discovery</button><section className="detail-layout"><div className="detail-image-wrap"><img src={productImage(product.data, 2)} alt={product.data.product_name} onError={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = fallbackProductImage(product.data, 2) }} /><span className="image-stamp">PULSE PICK</span></div><div className="detail-info"><p className="section-kicker">{product.data.category} / Curated for you</p><h1>{product.data.product_name}</h1><p className="detail-description">{product.data.description}</p><div className="detail-rating"><span><Heart size={15} fill="currentColor" /> Loved by the pulse community</span><span>★ 4.8 / 5</span></div><div className="price-row"><strong>${product.data.price.toFixed(2)}</strong><span>Free shipping · arrives in 2–4 days</span></div><div className="detail-actions"><button className="primary-action" onClick={handleAddToBag}><ShoppingBag size={18} /> {isBagged ? 'Added to bag' : 'Add to bag'}</button><button className="secondary-action" onClick={handleToggleSaved}><Heart size={18} fill={isSaved ? 'currentColor' : 'none'} /> {isSaved ? 'Saved' : 'Save'}</button></div><p className="detail-footnote"><Sparkles size={14} /> Your actions tune future recommendations in real time.</p></div></section><section className="similar-section"><div className="section-heading"><div><p className="section-kicker">Keep exploring</p><h2>Customers also viewed</h2></div><div className="rail-arrows"><button aria-label="Previous"><ArrowLeft size={16} /></button><button aria-label="Next"><ArrowRight size={16} /></button></div></div>{similar.isLoading ? <SkeletonRow count={4} /> : <div className="similar-rail">{similar.data?.recommendations?.map((item, index) => <ProductCard key={item.product_id} product={item} index={index} compact onInteraction={interact} saved={savedItems.some((entry) => Number(entry.product_id) === Number(item.product_id))} bagged={bagItems.some((entry) => Number(entry.product_id) === Number(item.product_id))} onToggleSaved={handleToggleSaved} onAddToBag={handleAddToBag} />)}</div>}</section><Toast message={toast} visible={Boolean(toast)} /></div>
 }
 
@@ -106,15 +176,19 @@ export function SearchPage() {
   const [minPrice, maxPrice] = priceBand ? priceBand.split('-').map(Number) : [undefined, undefined]
   const results = useQuery({ queryKey: ['search', query, category, priceBand, sort], queryFn: async () => (await api.get('/products', { params: { search: query || undefined, category: category || undefined, min_price: minPrice, max_price: maxPrice, sort, per_page: 20 } })).data, enabled: Boolean(query || category || priceBand) })
   const { interact } = useInteractionLoop()
-  const handleAddToBag = (product) => { addToBag(product); interact(product, 'purchase') }
-  const handleToggleSaved = (product) => { toggleSaved(product); interact(product, 'click') }
+  const handleAddToBag = (product) => { addToBag(product); interact(product, 'add_to_cart') }
+  const handleToggleSaved = (product) => {
+    const wasSaved = savedItems.some((item) => Number(item.product_id) === Number(product.product_id))
+    toggleSaved(product)
+    interact(product, wasSaved ? 'unsave' : 'save')
+  }
   return <div className="page-shell search-page"><div className="search-header"><div><p className="section-kicker">The whole shelf</p><h1>Explore all</h1></div><div className="search-box small"><Search size={18} /><input autoFocus value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search the catalog" /></div></div><div className="filter-row"><button className={!category ? 'active' : ''} onClick={() => setCategory('')}>All picks</button>{['Electronics', 'Fashion', 'Beauty', 'Books', 'Health', 'Sports', 'Automotive', 'Grocery', 'Toys', 'Home & Kitchen'].map((item) => <button className={category === item ? 'active' : ''} key={item} onClick={() => setCategory(item)}>{item}</button>)}</div><div className="browse-controls"><label>Price range <select value={priceBand} onChange={(event) => setPriceBand(event.target.value)}><option value="">Any price</option><option value="50-100">$50-$100</option><option value="100-200">$100-$200</option><option value="200-500">$200-$500</option><option value="500-1000">$500-$1,000</option><option value="1000-999999">$1,000+</option></select></label><label>Rank by <select value={sort} onChange={(event) => setSort(event.target.value)}><option value="featured">Featured</option><option value="price_asc">Lowest price</option><option value="rating">Top rated</option><option value="reviews">Most reviewed</option></select></label></div>{results.isLoading ? <SkeletonRow count={8} /> : results.data?.products?.length ? <div className="product-grid">{results.data.products.map((item, index) => <ProductCard key={item.product_id} product={item} index={index} onInteraction={interact} saved={savedItems.some((entry) => Number(entry.product_id) === Number(item.product_id))} bagged={bagItems.some((entry) => Number(entry.product_id) === Number(item.product_id))} onToggleSaved={handleToggleSaved} onAddToBag={handleAddToBag} />)}</div> : <div className="empty-state"><Search size={25} /><p>Search for something to get the signal moving.</p></div>}</div>
 }
 
 export function AuthPage() {
   const { setUser } = useUser(); const navigate = useNavigate(); const [mode, setMode] = useState('signup'); const [form, setForm] = useState({ name: '', email: '', password: '' }); const [error, setError] = useState(''); const [busy, setBusy] = useState(false)
-  const submit = async (event) => { event.preventDefault(); setBusy(true); setError(''); try { const account = mode === 'signup' ? await signup(form) : await login({ email: form.email, password: form.password }); setUser(account); navigate(mode === 'signup' ? '/preferences' : '/') } catch (err) { setError(err.response?.data?.detail || 'The account service is unavailable right now.') } finally { setBusy(false) } }
-  return <div className="auth-shell"><div className="auth-intro"><p className="kicker"><Sparkles size={15} /> A better way to browse</p><h1>Your shelf, <em>your signal.</em></h1><p>Tell us what matters to you. Pulse balances taste, quality, price and real customer feedback to make the catalog feel smaller and smarter.</p></div><form className="auth-card" onSubmit={submit}><div className="auth-tabs"><button type="button" className={mode === 'signup' ? 'active' : ''} onClick={() => setMode('signup')}>Create account</button><button type="button" className={mode === 'login' ? 'active' : ''} onClick={() => setMode('login')}>Sign in</button></div>{mode === 'signup' && <label>Name<input required value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="Your name" /></label>}<label>Email<input required type="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} placeholder="you@example.com" /></label><label>Password<input required minLength="6" type="password" value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })} placeholder="At least 6 characters" /></label>{error && <p className="form-error">{error}</p>}<button className="primary-action" disabled={busy}>{busy ? 'Working...' : mode === 'signup' ? 'Continue to your taste profile' : 'Open my feed'}</button></form></div>
+  const submit = async (event) => { event.preventDefault(); setBusy(true); setError(''); try { const account = mode === 'signup' ? await signup(form) : await login({ email: form.email, password: form.password }); setUser(account); navigate('/') } catch (err) { setError(err.response?.data?.detail || 'The account service is unavailable right now.') } finally { setBusy(false) } }
+  return <div className="auth-shell"><div className="auth-intro"><p className="kicker"><Sparkles size={15} /> A better way to browse</p><h1>Your shelf, <em>your signal.</em></h1><p>Start browsing right away. Pulse learns what you like from the products you explore, save, and add to your bag. You can set preferences anytime.</p></div><form className="auth-card" onSubmit={submit}><div className="auth-tabs"><button type="button" className={mode === 'signup' ? 'active' : ''} onClick={() => setMode('signup')}>Create account</button><button type="button" className={mode === 'login' ? 'active' : ''} onClick={() => setMode('login')}>Sign in</button></div>{mode === 'signup' && <label>Name<input required value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="Your name" /></label>}<label>Email<input required type="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} placeholder="you@example.com" /></label><label>Password<input required minLength="6" type="password" value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })} placeholder="At least 6 characters" /></label>{error && <p className="form-error">{error}</p>}<button className="primary-action" disabled={busy}>{busy ? 'Working...' : mode === 'signup' ? 'Create account & start browsing' : 'Open my feed'}</button></form></div>
 }
 
 export function PreferencesPage() {

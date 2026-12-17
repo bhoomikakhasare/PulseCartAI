@@ -1,12 +1,12 @@
 import { StrictMode, createContext, useContext, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { BrowserRouter, Link, useLocation, useNavigate } from 'react-router-dom'
+import { BrowserRouter, Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import { ChevronDown, Heart, ShoppingBag, Sparkles } from 'lucide-react'
 import { Routes, Route } from 'react-router-dom'
 import './styles.css'
-import { AuthPage, HomePage, PreferencesPage, ProfilePage, ProductPage, SavedPage, SearchPage } from './pages.jsx'
+import { AuthPage, BagPage, HomePage, ProfilePage, ProductPage, SavedPage, SearchPage } from './pages.jsx'
 
 const UserContext = createContext(null)
 export const useUser = () => useContext(UserContext)
@@ -67,37 +67,17 @@ function UserProvider({ children }) {
 }
 
 function Header() {
-  const { user, logout, bagItems, savedItems, removeBagItem } = useUser()
+  const { user, logout, bagItems, savedItems } = useUser()
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
-  const [bagOpen, setBagOpen] = useState(false)
-
-  const panelItem = (item, onRemove) => (
-    <div className="mini-item" key={item.product_id}>
-      <Link to={`/product/${item.product_id}`} onClick={() => setBagOpen(false)} className="mini-item-link">
-        <span className="mini-thumb" style={{ backgroundImage: item.image_url ? `url(${item.image_url})` : undefined }} />
-        <span className="mini-meta">
-          <strong>{item.product_name}</strong>
-          <small>{item.category}</small>
-        </span>
-      </Link>
-      <button className="mini-remove" onClick={() => onRemove(item.product_id)} aria-label={`Remove ${item.product_name}`}>×</button>
-    </div>
-  )
 
   return (
     <header className="site-header">
       <Link to="/" className="brand"><span className="brand-mark"><Sparkles size={17} /></span>pulse<span className="brand-dot">.</span></Link>
-      <nav className="desktop-nav"><Link to="/">Discover</Link><Link to="/search">Explore all</Link></nav>
+      <nav className="desktop-nav" aria-label="Main navigation"><NavLink to="/" end>Home</NavLink><NavLink to="/search">Explore all</NavLink></nav>
       <div className="header-actions">
-        <div className="mini-panel-wrap">
-          <button className="bag-button" aria-label="Shopping bag" onClick={() => setBagOpen(!bagOpen)}><ShoppingBag size={19} /><span>{bagItems.length}</span></button>
-          {bagOpen && <div className="mini-panel">
-            <div className="mini-panel-header"><strong>Bag</strong><span>{bagItems.length} items</span></div>
-            {bagItems.length ? bagItems.map((item) => panelItem(item, removeBagItem)) : <p className="mini-empty">Your bag is empty.</p>}
-          </div>}
-        </div>
-        <button className="bag-button save-button" aria-label="Saved items" onClick={() => navigate('/saved')}><Heart size={19} fill={savedItems.length ? 'currentColor' : 'none'} /><span>{savedItems.length}</span></button>
+        <NavLink to="/bag" className={({ isActive }) => `bag-button ${isActive ? 'active' : ''}`} aria-label={`Shopping bag, ${bagItems.length} items`}><ShoppingBag size={19} /><span className="bag-count">{bagItems.length}</span><span className="bag-label">Bag</span></NavLink>
+        <NavLink to="/saved" className={({ isActive }) => `bag-button save-button ${isActive ? 'active' : ''}`} aria-label={`Saved items, ${savedItems.length} items`}><Heart size={19} fill={savedItems.length ? 'currentColor' : 'none'} /><span className="bag-count">{savedItems.length}</span></NavLink>
         {!user && <button className="header-signin" onClick={() => navigate('/auth')}>Sign in</button>}
         {user && <div className="user-switcher">
           <button className="user-trigger" onClick={() => setOpen(!open)} aria-expanded={open}>
@@ -112,7 +92,7 @@ function Header() {
 
 function App() {
   const location = useLocation()
-  return <><Header /><AnimatePresence mode="wait"><motion.main key={location.pathname} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: .25 }}><Routes><Route path="/" element={<HomePage />} /><Route path="/auth" element={<AuthPage />} /><Route path="/preferences" element={<ProfilePage />} /><Route path="/search" element={<SearchPage />} /><Route path="/saved" element={<SavedPage />} /><Route path="/product/:productId" element={<ProductPage />} /></Routes></motion.main></AnimatePresence></>
+  return <><Header /><AnimatePresence mode="wait"><motion.main key={location.pathname} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: .25 }}><Routes><Route path="/" element={<HomePage />} /><Route path="/auth" element={<AuthPage />} /><Route path="/preferences" element={<ProfilePage />} /><Route path="/search" element={<SearchPage />} /><Route path="/bag" element={<BagPage />} /><Route path="/saved" element={<SavedPage />} /><Route path="/product/:productId" element={<ProductPage />} /></Routes></motion.main></AnimatePresence></>
 }
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 30000 } } })

@@ -21,7 +21,7 @@ def log_interaction(
     """
     Log a user interaction event into MongoDB.
     
-    Validates that the product exists. Requires a rating (1-5) if event_type is "rating".
+    Validates that the product exists. Requires a rating (1-5) for rating events.
     """
     # Validate product exists in MongoDB
     product = db["products"].find_one({"product_id": interaction.product_id})

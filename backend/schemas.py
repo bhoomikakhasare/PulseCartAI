@@ -45,8 +45,8 @@ class InteractionCreate(BaseModel):
     product_id: int = Field(..., ge=0, description="Product ID")
     event_type: str = Field(
         ...,
-        pattern="^(view|click|purchase|rating)$",
-        description="Type of interaction: view, click, purchase, or rating",
+        pattern="^(view|click|save|unsave|add_to_cart|purchase|rating)$",
+        description="Type of interaction: view, click, save, unsave, add_to_cart, purchase, or rating",
     )
     rating: Optional[int] = Field(
         None,
@@ -97,7 +97,10 @@ class RecommendedProduct(BaseModel):
 class RecommendationResponse(BaseModel):
     """Response for recommendation endpoints."""
     user_id: Optional[int] = None
-    source: str = Field(..., description="Algorithm used: collaborative, content_based, or trending")
+    source: str = Field(
+        ...,
+        description="Algorithm used: collaborative, hybrid_personalized, behavioral_personalized, content_based, or trending",
+    )
     recommendations: list[RecommendedProduct]
 
 
